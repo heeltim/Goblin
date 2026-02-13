@@ -1,0 +1,2988 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>RPG Quest — Canvas Edition (arquivo único)</title>
+<style>
+:root{
+  --bg0:#0f1117;
+  --bg1:#141824;
+  --bg2:#171c28;
+  --bg3:#1c2130;
+  --bg4:#1e2333;
+  --line: rgba(255,255,255,0.08);
+  --shadow: rgba(0,0,0,0.55);
+
+  --hp:#4cff6a;
+  --mp:#4cc9ff;
+  --accent:#4c5cff;
+
+  --ui-bg: rgba(20,24,36,.92);
+  --ui-bd: rgba(255,255,255,.10);
+  --ui-tx: rgba(255,255,255,.92);
+  --ui-tx2: rgba(255,255,255,.72);
+}
+
+*{ box-sizing:border-box; }
+html,body{ height:100%; margin:0; background:var(--bg0); color:#fff; font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial; overflow:hidden; }
+
+#game{ display:flex; height:100vh; }
+
+/* ================= ARENA ================= */
+#arenaWrap{
+  flex:1;
+  position:relative;
+  background:linear-gradient(180deg, #10131c 0%, #0f1117 100%);
+  overflow:hidden;
+}
+#stage{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  display:block;
+  cursor:crosshair;
+  z-index:0;
+}
+#tokensLayer{
+  position:absolute; inset:0;
+  z-index:10;
+  pointer-events:none;
+}
+
+/* Token UI (DOM) */
+.token{
+  position:absolute;
+  width:44px;
+  height:44px;
+  border-radius:999px;
+  border:2px solid rgba(255,255,255,.40);
+  box-shadow: 0 14px 32px rgba(0,0,0,.55);
+  display:grid;
+  place-items:center;
+  pointer-events:auto;
+  user-select:none;
+  touch-action:none;
+  backdrop-filter: blur(10px);
+}
+.token::before{
+  content: attr(data-label);
+  position:absolute;
+  top:-10px;
+  left:50%;
+  transform: translateX(-50%);
+  font-size:11px;
+  letter-spacing:.4px;
+  text-transform:uppercase;
+  color: rgba(255,255,255,.92);
+  background: rgba(0,0,0,.45);
+  border:1px solid rgba(255,255,255,.18);
+  padding:2px 6px;
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  white-space:nowrap;
+}
+.token .bars{
+  position:absolute;
+  left:10%;
+  width:80%;
+  bottom:-10px;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+.token .bar{
+  height:4px;
+  background:rgba(255,255,255,.18);
+  border-radius:999px;
+  overflow:hidden;
+}
+.token .fill{ height:100%; border-radius:999px; }
+.token .hpFill{ background:var(--hp); }
+.token .mpFill{ background:var(--mp); }
+
+/* floating menu */
+.floatingMenu{
+  position:absolute;
+  display:flex;
+  gap:6px;
+  background:rgba(20,24,36,0.95);
+  border:1px solid rgba(255,255,255,0.10);
+  padding:8px;
+  border-radius:999px;
+  box-shadow:0 14px 30px rgba(0,0,0,0.45);
+  z-index:100;
+  backdrop-filter: blur(10px);
+}
+.menuBtn{
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  background:rgba(255,255,255,0.06);
+  font-size:14px;
+  border:1px solid rgba(255,255,255,0.08);
+}
+.menuBtn:hover{ background:rgba(76,92,255,0.22); border-color: rgba(76,92,255,0.4); }
+
+/* ================= SIDEBAR ================= */
+#sidebar{
+  width:380px;
+  background:linear-gradient(180deg, #151a28 0%, #111522 100%);
+  padding:16px;
+  box-shadow:-10px 0 25px rgba(0,0,0,0.45);
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  border-left:1px solid rgba(255,255,255,0.06);
+  overflow:hidden;
+}
+.topRow{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  justify-content:space-between;
+}
+#partyTitle{ margin:0; font-size:22px; letter-spacing:0.2px; }
+.pills{ display:flex; gap:8px; align-items:center; }
+.pill{
+  padding:8px 10px;
+  border-radius:999px;
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.08);
+  font-size:12px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.toggleBtn{
+  padding:8px 10px;
+  border-radius:999px;
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.10);
+  font-size:12px;
+  color:#fff;
+  cursor:pointer;
+}
+.toggleBtn.on{
+  background: rgba(76,92,255,0.22);
+  border-color: rgba(76,92,255,0.45);
+}
+#party{ margin-bottom:0; overflow:auto; max-height:34vh; padding-right:4px; }
+
+.playerCard{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:rgba(255,255,255,0.04);
+  padding:10px 10px;
+  border-radius:14px;
+  margin-bottom:10px;
+  cursor:pointer;
+  transition:0.16s;
+  position:relative;
+  border:1px solid rgba(255,255,255,0.05);
+}
+.playerCard:hover{
+  background:rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.07);
+}
+.miniToken{
+  width:34px; height:34px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:900; font-size:13px; color:white;
+  flex-shrink:0;
+  box-shadow:0 10px 20px rgba(0,0,0,0.25);
+}
+.playerMain{ flex:1; display:flex; flex-direction:column; gap:6px; min-width:0; }
+.playerName{ font-weight:800; font-size:14px; display:flex; gap:8px; align-items:baseline; }
+.playerName span{ opacity:.65; font-weight:600; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.statRow{ display:flex; align-items:center; gap:8px; }
+.statLabel{ width:22px; font-size:11px; opacity:0.7; }
+.miniBar{ flex:1; height:6px; background:rgba(255,255,255,0.12); border-radius:999px; overflow:hidden; }
+.miniHP{ height:100%; background:var(--hp); }
+.miniMana{ height:100%; background:var(--mp); }
+.statValue{ width:78px; text-align:right; font-size:11px; opacity:0.88; font-variant-numeric: tabular-nums; }
+
+.addToTableBtn{
+  position:absolute;
+  right:10px;
+  top:10px;
+  width:30px;
+  height:30px;
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.10);
+  cursor:pointer;
+  font-size:17px;
+}
+.addToTableBtn:hover{ background: rgba(76,92,255,0.22); border-color: rgba(76,92,255,0.4); }
+
+/* ================= CHAT ================= */
+#chat{
+  flex:1;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  padding:10px;
+  border-radius:14px;
+  overflow-y:auto;
+  font-size:14px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  min-height: 160px;
+}
+.chatMessage{
+  padding:10px 10px;
+  border-radius:12px;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.06);
+}
+.chatSpeak{ border-left:3px solid var(--hp); }
+.chatAction{ border-left:3px solid var(--mp); font-style:italic; }
+.chatOOC{ border-left:3px solid #ffcc66; background:rgba(255,204,102,0.10); }
+
+#chatInput{ display:flex; gap:8px; }
+#chatInput input{
+  flex:1;
+  padding:10px 12px;
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.10);
+  color:white;
+  border-radius:12px;
+  outline:none;
+}
+#chatInput button{
+  padding:10px 14px;
+  background:var(--accent);
+  border:none;
+  border-radius:12px;
+  color:white;
+  cursor:pointer;
+  font-weight:700;
+}
+#chatInput button:hover{ filter:brightness(1.08); }
+
+/* ================= SCENE PANEL ================= */
+#scenePanel{
+  display:none;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:14px;
+  padding:12px;
+}
+#scenePanel.on{ display:block; }
+.sceneGrid{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap:10px;
+}
+.sceneGrid .full{ grid-column:1 / -1; }
+.field{ display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
+label{ font-size:12px; opacity:0.85; }
+input, select{
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.10);
+  color:white;
+  padding:10px 10px;
+  border-radius:12px;
+  outline:none;
+}
+.sceneRow{ display:flex; gap:10px; align-items:center; }
+.sceneRow input[type="range"]{ width:100%; }
+.sceneHint{
+  opacity:.72;
+  font-size:12px;
+  line-height:1.25;
+}
+.toolRow{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.toolBtn{
+  padding:8px 10px;
+  border-radius:999px;
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.10);
+  color:#fff;
+  cursor:pointer;
+  font-size:12px;
+  font-weight:800;
+}
+.toolBtn.active{
+  background: rgba(76,92,255,0.22);
+  border-color: rgba(76,92,255,0.4);
+}
+.toolBtn:hover{ filter:brightness(1.08); }
+hr.sep{
+  border:none;
+  border-top:1px solid rgba(255,255,255,0.06);
+  margin:10px 0;
+}
+kbd{
+  font-size:11px;
+  background:rgba(255,255,255,0.06);
+  padding:2px 6px;
+  border-radius:8px;
+  border:1px solid rgba(255,255,255,0.08);
+}
+
+/* ================= MODALS ================= */
+.modalOverlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.55);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:200;
+}
+.modal{
+  width:980px;
+  max-width:94vw;
+  background:rgba(20,24,36,0.98);
+  border:1px solid rgba(255,255,255,0.08);
+  box-shadow:0 20px 60px rgba(0,0,0,0.55);
+  border-radius:18px;
+  padding:16px;
+  backdrop-filter: blur(12px);
+}
+.modalHeader{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+.modalTitle{ margin:0; font-size:18px; }
+.modalSub{ opacity:0.75; font-size:12px; margin-top:4px; }
+.panel{
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  padding:12px;
+  border-radius:14px;
+}
+.sheetColumns{
+  margin-top:12px;
+  display:grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap:12px;
+}
+.kv{
+  display:flex;
+  justify-content:space-between;
+  font-size:12px;
+  padding:6px 0;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+.kv:last-child{ border-bottom:none; }
+.abilities{ display:flex; flex-direction:column; gap:8px; }
+.ability{
+  display:flex;
+  gap:10px;
+  align-items:flex-start;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.06);
+  padding:10px;
+  border-radius:14px;
+}
+.abilityIcon{
+  width:32px; height:32px;
+  border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,0.06);
+  font-size:16px;
+  flex-shrink:0;
+  border:1px solid rgba(255,255,255,0.08);
+}
+.abilityName{ font-weight:800; font-size:13px; }
+.abilityDesc{ font-size:12px; opacity:0.8; margin-top:3px; }
+.abilityMeta{ margin-top:6px; font-size:12px; opacity:0.85; display:flex; gap:10px; align-items:center; }
+.sheetActions{
+  margin-top:14px;
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+}
+.btn{
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.10);
+  color:white;
+  padding:10px 12px;
+  border-radius:12px;
+  cursor:pointer;
+  font-weight:700;
+}
+.btnPrimary{ background:var(--accent); border-color:transparent; }
+.btn:hover{ filter:brightness(1.08); }
+
+.smallBtn{
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.10);
+  color:white;
+  padding:8px 10px;
+  border-radius:12px;
+  cursor:pointer;
+  font-size:12px;
+  font-weight:700;
+}
+.smallBtn:hover{ filter:brightness(1.08); }
+.smallBtnPrimary{ background:var(--accent); border-color:transparent; }
+
+/* inventory */
+.invColumns{
+  margin-top:12px;
+  display:grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap:12px;
+}
+.invHeaderRow{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-bottom:10px;
+}
+.goldPill{
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:999px;
+  padding:8px 12px;
+  font-size:12px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.invList, .shopList{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  max-height:62vh;
+  overflow:auto;
+  padding-right:4px;
+}
+.invItem, .shopItem{
+  display:flex;
+  gap:10px;
+  align-items:flex-start;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.06);
+  padding:10px;
+  border-radius:14px;
+  position:relative;
+}
+.invIcon{
+  width:32px; height:32px;
+  border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,0.06);
+  font-size:16px;
+  flex-shrink:0;
+  border:1px solid rgba(255,255,255,0.08);
+}
+.invName{ font-weight:800; font-size:13px; }
+.invDesc{ font-size:12px; opacity:0.82; margin-top:3px; }
+.dotBtn{
+  position:absolute;
+  right:10px;
+  top:10px;
+  width:32px;
+  height:28px;
+  border-radius:12px;
+  background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.10);
+  color:white;
+  cursor:pointer;
+}
+.dotBtn:hover{ background:rgba(76,92,255,0.22); border-color: rgba(76,92,255,0.4); }
+.price{
+  margin-left:auto;
+  font-size:12px;
+  opacity:0.92;
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.badge{
+  font-size:11px;
+  opacity:0.78;
+  border:1px solid rgba(255,255,255,0.10);
+  padding:4px 8px;
+  border-radius:999px;
+}
+.miniMenu{
+  position:absolute;
+  background:rgba(20,24,36,0.98);
+  border:1px solid rgba(255,255,255,0.10);
+  padding:10px;
+  border-radius:14px;
+  display:none;
+  flex-direction:column;
+  gap:8px;
+  z-index:300;
+  min-width:180px;
+  box-shadow:0 16px 40px rgba(0,0,0,0.55);
+  backdrop-filter: blur(12px);
+}
+.miniMenu button{
+  width:100%;
+  text-align:left;
+  padding:10px 10px;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.06);
+  color:white;
+  cursor:pointer;
+  font-size:12px;
+  font-weight:800;
+}
+.miniMenu button:hover{ background:rgba(76,92,255,0.22); border-color: rgba(76,92,255,0.4); }
+.miniMenu .muted{
+  opacity:0.75;
+  font-size:11px;
+  padding:0 4px 2px 4px;
+}
+
+/* bottom status */
+#status{
+  position:absolute;
+  left:14px;
+  bottom:14px;
+  padding:10px 12px;
+  border-radius: 14px;
+  background: rgba(12,14,18,.66);
+  border:1px solid rgba(255,255,255,0.10);
+  color: rgba(255,255,255,.78);
+  font-size:12px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.50);
+  backdrop-filter: blur(14px);
+  max-width: min(520px, calc(100% - 28px));
+  z-index:30;
+  pointer-events:none;
+}
+
+@media (max-width: 980px){
+  #sidebar{ width: 360px; }
+}
+@media (max-width: 860px){
+  #sidebar{ display:none; }
+  #status{ max-width: calc(100% - 28px); }
+}
+
+/* =========================================================
+   MODERN DESIGN PACK (visual only)
+   - glass + depth + noise + soft neon
+   - no gameplay/logic changes
+========================================================= */
+
+/* nicer focus/selection */
+:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.10), 0 0 0 6px rgba(76,92,255,.18);
+  border-color: rgba(255,255,255,.18) !important;
+}
+
+/* arena cinematic overlays */
+#arenaWrap{
+  background:
+    radial-gradient(900px 600px at 15% 10%, rgba(76,92,255,.22), transparent 62%),
+    radial-gradient(900px 600px at 85% 15%, rgba(76,201,255,.14), transparent 64%),
+    radial-gradient(900px 600px at 60% 85%, rgba(76,255,106,.10), transparent 68%),
+    linear-gradient(180deg, #111522 0%, #0f1117 100%);
+}
+#arenaWrap::before{
+  content:"";
+  position:absolute;
+  inset:-2px;
+  background:
+    radial-gradient(1200px 700px at 18% 8%, rgba(76,92,255,.26), transparent 60%),
+    radial-gradient(900px 700px at 82% 18%, rgba(76,201,255,.16), transparent 60%),
+    radial-gradient(900px 700px at 55% 82%, rgba(76,255,106,.10), transparent 65%),
+    linear-gradient(180deg, rgba(0,0,0,.00), rgba(0,0,0,.28));
+  z-index:0;
+  pointer-events:none;
+  filter: saturate(1.05);
+}
+#arenaWrap::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:
+    radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0,0,0,.58) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255,255,255,.018),
+      rgba(255,255,255,.018) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  mix-blend-mode: overlay;
+  opacity:.55;
+  z-index:1;
+  pointer-events:none;
+}
+
+/* ensure correct stacking */
+#stage{ z-index:2; }
+#tokensLayer{ z-index:3; }
+#status{ z-index:4; }
+
+/* sidebar: lighter glass */
+#sidebar{
+  background:
+    radial-gradient(1200px 700px at 30% 0%, rgba(76,92,255,.14), transparent 60%),
+    linear-gradient(180deg, rgba(20,24,36,.86), rgba(12,14,22,.90));
+  border-left: 1px solid rgba(255,255,255,.09);
+  backdrop-filter: blur(18px);
+}
+
+/* cards/panels depth */
+.playerCard, #chat, #scenePanel, .panel{
+  background: rgba(255,255,255,.034);
+  border: 1px solid rgba(255,255,255,.075);
+  box-shadow:
+    0 18px 46px rgba(0,0,0,.22),
+    inset 0 1px 0 rgba(255,255,255,.05);
+}
+.playerCard{
+  transform: translateY(0);
+  transition: transform .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.playerCard:hover{
+  transform: translateY(-1px);
+  background: rgba(255,255,255,.048);
+  border-color: rgba(255,255,255,.10);
+  box-shadow:
+    0 22px 54px rgba(0,0,0,.26),
+    inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* typography hierarchy */
+#partyTitle{
+  font-size: 18px;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+  opacity: .92;
+}
+.chatMessage{
+  font-size: 13px;
+  line-height: 1.35;
+}
+.modalTitle{
+  letter-spacing: .5px;
+}
+
+/* buttons micro-interactions */
+.btn, .smallBtn, .toolBtn, #chatInput button, .toggleBtn, .dotBtn, .addToTableBtn{
+  transition: transform .12s ease, filter .12s ease, background .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.btn:hover, .smallBtn:hover, .toolBtn:hover, #chatInput button:hover, .toggleBtn:hover{
+  transform: translateY(-1px);
+}
+.btn:active, .smallBtn:active, .toolBtn:active, #chatInput button:active, .toggleBtn:active{
+  transform: translateY(0px) scale(.98);
+}
+
+/* more premium inputs */
+input, select, #chatInput input{
+  background: rgba(255,255,255,.055);
+  border: 1px solid rgba(255,255,255,.12);
+}
+input:focus, select:focus, #chatInput input:focus{
+  box-shadow: 0 0 0 2px rgba(255,255,255,.10), 0 0 0 6px rgba(76,92,255,.18);
+  border-color: rgba(255,255,255,.18);
+}
+
+/* tokens: aura + clarity */
+.token{
+  border-color: rgba(255,255,255,.48);
+  box-shadow:
+    0 20px 52px rgba(0,0,0,.60),
+    0 0 0 6px rgba(255,255,255,.06);
+}
+.token::after{
+  content:"";
+  position:absolute;
+  inset:-14px;
+  border-radius:999px;
+  background: radial-gradient(circle, rgba(255,255,255,.16), transparent 62%);
+  filter: blur(2px);
+  opacity:.85;
+  pointer-events:none;
+}
+.token::before{
+  box-shadow: 0 10px 26px rgba(0,0,0,.35);
+}
+
+/* floating menu: more refined */
+.floatingMenu{
+  background:
+    radial-gradient(300px 160px at 20% 0%, rgba(76,92,255,.18), transparent 70%),
+    rgba(20,24,36,0.94);
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.menuBtn{
+  background: rgba(255,255,255,0.055);
+  border-color: rgba(255,255,255,0.10);
+}
+.menuBtn:hover{
+  background: rgba(76,92,255,0.24);
+  border-color: rgba(76,92,255,0.48);
+}
+
+/* modals: hero header */
+.modal{
+  background:
+    radial-gradient(900px 500px at 20% 0%, rgba(76,92,255,.18), transparent 60%),
+    rgba(20,24,36,.97);
+  border: 1px solid rgba(255,255,255,.10);
+}
+.modalHeader{
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+
+/* status: calmer */
+#status{
+  background: rgba(12,14,18,.62);
+  border-color: rgba(255,255,255,.10);
+  box-shadow: 0 18px 52px rgba(0,0,0,.55);
+}
+
+/* subtle scrollbar */
+#party::-webkit-scrollbar, #chat::-webkit-scrollbar, .invList::-webkit-scrollbar, .shopList::-webkit-scrollbar{
+  width: 10px;
+}
+#party::-webkit-scrollbar-thumb, #chat::-webkit-scrollbar-thumb, .invList::-webkit-scrollbar-thumb, .shopList::-webkit-scrollbar-thumb{
+  background: rgba(255,255,255,.10);
+  border: 2px solid rgba(0,0,0,0);
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+#party::-webkit-scrollbar-thumb:hover, #chat::-webkit-scrollbar-thumb:hover, .invList::-webkit-scrollbar-thumb:hover, .shopList::-webkit-scrollbar-thumb:hover{
+  background: rgba(255,255,255,.16);
+  border: 2px solid rgba(0,0,0,0);
+  background-clip: padding-box;
+}
+
+
+/* =========================================================
+   FLOATING SIDEBAR CARD (design only)
+========================================================= */
+
+#sidebar{
+  position: fixed !important;
+  top: 18px;
+  right: 18px;
+  bottom: 18px;
+  width: 340px;
+  border-radius: 22px;
+  padding: 14px;
+  background:
+    radial-gradient(500px 260px at 20% 0%, rgba(76,92,255,.20), transparent 70%),
+    rgba(18,22,34,.88);
+  backdrop-filter: blur(22px) saturate(1.05);
+  border: 1px solid rgba(255,255,255,.12);
+  box-shadow:
+    0 30px 80px rgba(0,0,0,.55),
+    0 0 0 1px rgba(255,255,255,.04) inset;
+  overflow: hidden;
+}
+
+/* subtle floating depth */
+#sidebar::before{
+  content:"";
+  position:absolute;
+  inset:-40px;
+  background: radial-gradient(circle at 50% 0%, rgba(76,92,255,.15), transparent 60%);
+  pointer-events:none;
+}
+
+/* add breathing spacing to inner blocks */
+#sidebar > *{
+  border-radius: 16px;
+}
+
+/* make arena not hidden behind card visually */
+#arenaWrap{
+  padding-right: 360px;
+}
+
+/* mobile fallback */
+@media (max-width: 900px){
+  #sidebar{
+    position: fixed !important;
+    top: auto;
+    bottom: 10px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+    height: 42vh;
+  }
+  #arenaWrap{
+    padding-right: 0;
+  }
+}
+
+
+/* =========================================================
+   FIX: FORCE SIDEBAR VISIBLE + ON TOP
+   (the base file had a media rule hiding #sidebar under 860px)
+========================================================= */
+#sidebar{
+  display:flex !important;
+  flex-direction:column;
+  z-index: 50 !important;
+}
+@media (max-width: 860px){
+  #sidebar{ display:flex !important; }
+}
+
+
+/* =========================================================
+   FIX: keep Mestre panel inside the floating sidebar card
+========================================================= */
+#sidebar{
+  overflow: hidden !important; /* clip to rounded corners */
+  isolation: isolate;
+}
+#sidebar{
+  display: flex !important;
+  flex-direction: column;
+}
+#scenePanel{
+  max-height: 46vh;
+  overflow: auto;
+  min-height: 0;
+}
+#party{
+  max-height: 26vh;
+  overflow: auto;
+  min-height: 0;
+}
+#chat{
+  min-height: 140px;
+}
+#chat, #party, #scenePanel, .invList, .shopList{
+  overscroll-behavior: contain;
+}
+
+/* prevent grid controls from overflowing horizontally */
+.sceneGrid, .toolRow, .field, input, select, button{
+  max-width: 100%;
+}
+.sceneGrid{
+  overflow: hidden;
+}
+input, select, button{
+  min-width: 0;
+}
+
+
+/* =========================================================
+   Mestre panel: structural polish
+========================================================= */
+#scenePanel{
+  padding: 14px;
+}
+#scenePanel .sceneGrid{
+  grid-template-columns: 1fr; /* single column inside floating card */
+  gap: 12px;
+}
+#scenePanel .field.full{ grid-column: 1 / -1; }
+#scenePanel label{
+  font-size: 12px;
+  letter-spacing: .2px;
+  opacity: .9;
+}
+#scenePanel .sceneHint{
+  opacity: .75;
+  font-size: 12px;
+}
+#scenePanel input, #scenePanel select{
+  width: 100%;
+}
+#scenePanel .toolRow{
+  gap: 8px;
+}
+#scenePanel .toolBtn{
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+#scenePanel .toolRow .toolBtn{
+  padding: 10px 12px;
+}
+#scenePanel .toolRow{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+}
+#scenePanel .toolRow .toolBtn{
+  width: 100%;
+}
+@media (min-width: 1100px){
+  #scenePanel .toolRow{
+    grid-template-columns: repeat(3, minmax(0,1fr));
+  }
+}
+
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="arenaWrap">
+    <canvas id="stage"></canvas>
+    <div id="tokensLayer" aria-hidden="true"></div>
+    <div id="status">Pronto.</div>
+  </div>
+
+  <div id="sidebar">
+    <div class="topRow">
+      <h2 id="partyTitle">Grupo</h2>
+      <div class="pills">
+        <div class="pill" title="Seu nome">👤 <strong id="meName">-</strong></div>
+        <button id="masterToggle" class="toggleBtn">🛠️ Mestre: OFF</button>
+      </div>
+    </div>
+
+    <div id="scenePanel">
+      <div style="font-weight:900; margin-bottom:8px;">Cena (editor)</div>
+
+      <div class="sceneGrid">
+        <div class="field full">
+          <label>Background (URL) — cole um link direto de imagem</label>
+          <input id="bgUrl" placeholder="Ex: https://.../mapa.png"/>
+          <input id="bgFile" type="file" accept="image/*" style="margin-top:8px; font-size:12px; padding:10px 10px;"/>
+          <div class="sceneHint">Dica: URL precisa ser link direto de imagem (termina em .png/.jpg). Se não rolar, use o upload local.</div>
+          <div class="sceneHint">A imagem fica 100% opaca. Transparência do “efeito” é nos tiles.</div>
+        </div>
+
+        <div class="field">
+          <label>Zoom</label>
+          <input id="camZoom" type="range" min="0.5" max="2.5" value="1" step="0.01"/>
+        </div>
+        <div class="field">
+          <label>Tiles (α)</label>
+          <input id="tileAlpha" type="range" min="0" max="1" value="0.65" step="0.01"/>
+        </div>
+
+        <div class="field">
+          <label>Offset X</label>
+          <input id="bgX" type="range" min="-800" max="800" value="0" step="1"/>
+        </div>
+        <div class="field">
+          <label>Offset Y</label>
+          <input id="bgY" type="range" min="-800" max="800" value="0" step="1"/>
+        </div>
+
+        <div class="field">
+          <label>Escala BG</label>
+          <input id="bgScale" type="range" min="50" max="300" value="120" step="1"/>
+        </div>
+        <div class="field">
+          <label>Grade</label>
+          <select id="gridMode">
+            <option value="corners">Cantos</option>
+            <option value="dots">Pontos</option>
+            <option value="lines">Linhas</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+
+        <div class="field full">
+          <label>Ferramenta de Tiles (pintar)</label>
+          <div class="toolRow">
+            <button class="toolBtn active" id="toolFloor" data-tool="floor">🟦 Chão</button>
+            <button class="toolBtn" id="toolWall" data-tool="wall">🧱 Parede</button>
+            <button class="toolBtn" id="toolVoid" data-tool="void">⬛ Vazio</button>
+            <button class="toolBtn" id="toolErase" data-tool="erase">🧼 Apagar</button>
+            <button class="toolBtn" id="fillFloor" data-fill="floor">Preencher: Chão</button>
+            <button class="toolBtn" id="fillWall" data-fill="wall">Preencher: Parede</button>
+            <button class="toolBtn" id="fillVoid" data-fill="void">Preencher: Vazio</button>
+            <button class="toolBtn" id="clearScene">Limpar Cena</button>
+          </div>
+
+          <div class="sceneHint" style="margin-top:8px;">
+            Pintura rápida: clique e arraste.<br/>
+            Navegar: segure <kbd>Espaço</kbd> e arraste (pan). Roda do mouse = zoom.<br/>
+            Atalhos: <kbd>Shift</kbd> pinta Parede, <kbd>Alt</kbd> pinta Vazio, sem tecla pinta Chão.
+          </div>
+        </div>
+      </div>
+
+      <hr class="sep"/>
+
+      <div class="toolRow">
+        <button class="toolBtn" id="addPlayer">➕ Novo jogador</button>
+        <button class="toolBtn" id="centerView">🎯 Centralizar</button>
+        <button class="toolBtn" id="saveNow">💾 Salvar</button>
+        <button class="toolBtn" id="loadNow">📦 Carregar</button>
+      </div>
+
+      <div class="sceneHint" style="margin-top:10px;">
+        Movimento: setas do teclado. Token não entra em Parede/Vazio.
+      </div>
+    </div>
+
+    <div id="party"></div>
+
+    <div id="chat"></div>
+
+    <div id="chatInput">
+      <input id="messageInput" placeholder="Digite mensagem... (Enter envia)"/>
+      <button id="sendBtn">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ficha -->
+<div id="sheetOverlay" class="modalOverlay">
+  <div class="modal">
+    <div class="modalHeader">
+      <div>
+        <h3 id="sheetTitle" class="modalTitle">Ficha</h3>
+        <div id="sheetSub" class="modalSub"></div>
+      </div>
+      <button class="btn" id="closeSheetBtn">Fechar</button>
+    </div>
+
+    <div class="sheetColumns">
+      <div class="panel">
+        <div class="field">
+          <label>Controlador (jogador)</label>
+          <input id="sheetOwner" placeholder="Ex: Helton"/>
+        </div>
+        <div class="field">
+          <label>Nível</label>
+          <input id="sheetLevel" type="number" min="1" max="20" step="1"/>
+        </div>
+        <div class="field">
+          <label>Raça</label>
+          <select id="sheetRace"></select>
+        </div>
+        <div class="field">
+          <label>Classe</label>
+          <select id="sheetClass"></select>
+        </div>
+
+        <div style="font-weight:900; margin:10px 0 8px;">Equipados (vem do Inventário)</div>
+        <div id="equipSlots"></div>
+        <div style="opacity:0.7; font-size:12px; margin-top:8px;">
+          Para comprar/trocar/usar itens: abra o 🎒 Inventário.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="kv"><span>FOR</span><strong id="statSTR">-</strong></div>
+        <div class="kv"><span>DES</span><strong id="statDEX">-</strong></div>
+        <div class="kv"><span>ESP</span><strong id="statSPR">-</strong></div>
+        <div class="kv"><span>Defesa</span><strong id="statDEF">-</strong></div>
+        <div class="kv"><span>HP Máx</span><strong id="statHPMax">-</strong></div>
+        <div class="kv"><span>MP Máx</span><strong id="statMPMax">-</strong></div>
+        <div class="kv"><span>HP Atual</span><strong id="statHPNow">-</strong></div>
+        <div class="kv"><span>MP Atual</span><strong id="statMPNow">-</strong></div>
+
+        <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="smallBtn" id="hpEditBtn">❤️ HP (+/-)</button>
+          <button class="smallBtn" id="mpEditBtn">🔵 MP (+/-)</button>
+          <button class="smallBtn smallBtnPrimary" id="openInvFromSheet">🎒 Inventário</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:900; margin-bottom:8px;">Habilidades (clicáveis)</div>
+        <div id="sheetAbilities" class="abilities"></div>
+      </div>
+    </div>
+
+    <div class="sheetActions">
+      <button class="btn" id="cancelSheet">Cancelar</button>
+      <button class="btn btnPrimary" id="saveSheetBtn">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Inventário + Loja -->
+<div id="invOverlay" class="modalOverlay">
+  <div class="modal">
+    <div class="modalHeader">
+      <div>
+        <h3 id="invTitle" class="modalTitle">Inventário</h3>
+        <div id="invSub" class="modalSub"></div>
+      </div>
+      <button class="btn" id="closeInvBtn">Fechar</button>
+    </div>
+
+    <div class="invColumns">
+      <div class="panel">
+        <div class="invHeaderRow">
+          <div class="goldPill">
+            <span>🪙</span><span>Ouro:</span><strong id="goldValue">0</strong>
+            <span style="opacity:.7">|</span><span style="opacity:.85">Slots:</span><strong id="invSlotsValue">0/0</strong>
+          </div>
+          <button class="smallBtn smallBtnPrimary" id="backToSheetBtn">📜 Voltar pra Ficha</button>
+        </div>
+
+        <div style="font-weight:900; margin-bottom:8px;">Itens no Inventário</div>
+        <div id="invList" class="invList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="invHeaderRow">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <div style="font-weight:900;">Loja</div>
+            <span class="badge">resumo</span>
+          </div>
+          <select id="shopFilter" class="smallBtn" style="padding:8px 10px;">
+            <option value="all">Todos</option>
+            <option value="weapon">Armas</option>
+            <option value="armor">Armaduras</option>
+            <option value="shield">Escudos</option>
+            <option value="ring">Acessórios</option>
+            <option value="potion">Poções</option>
+          </select>
+        </div>
+
+        <div id="shopList" class="shopList"></div>
+
+        <div style="opacity:0.7; font-size:12px; margin-top:10px;">
+          Itens equipáveis vão pra ficha quando equipados.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- mini menu inventory -->
+<div id="itemMenu" class="miniMenu"></div>
+
+<script>
+/* =========================================================
+   RPG Quest — Canvas Edition (single file)
+   - Terreno e editor no Canvas (leve)
+   - Tokens e UI em DOM (sidebar, ficha, inventário, chat)
+   - Tudo salvo em localStorage
+========================================================= */
+
+/* ================= CONFIG ================= */
+const STORAGE_KEY = "rpgquest_canvas_full_v1";
+let room = "arena";
+let currentUser = (localStorage.getItem("rpgquest_username") || "").trim();
+if(!currentUser){
+  currentUser = prompt("Digite seu nome:") || ("Jogador"+Math.floor(Math.random()*1000));
+  localStorage.setItem("rpgquest_username", currentUser);
+}
+document.getElementById("meName").textContent = currentUser;
+
+const DEFAULT_COLS = 34;
+const DEFAULT_ROWS = 22;
+const TILE_SIZE = 48; // world px
+
+/* tile types: 0 floor, 1 wall, 2 void */
+const T_FLOOR=0, T_WALL=1, T_VOID=2;
+
+/* ================= SCENE DEFAULT ================= */
+const DEFAULT_SCENE = {
+  cols: DEFAULT_COLS,
+  rows: DEFAULT_ROWS,
+  bgUrl: "",
+  bgData: "",
+  bgX: 0,
+  bgY: 0,
+  bgScale: 120,   // %
+  tileAlpha: 0.65,
+  gridMode: "corners",
+  tiles: []       // Uint8 array stored as number[]
+};
+
+/* ================= BANCO: RAÇAS / CLASSES ================= */
+const RACES = {
+  Humano: {
+    bonus: { forca: 1, destreza: 1, espirito: 1 },
+    abilities: [
+      { icon:"🌍", name:"Adaptável", desc:"+1 em todos os atributos.", manaCost: 0 },
+      { icon:"🔥", name:"Determinação", desc:"1 vez por turno, pode repetir uma ação/rolagem (futuro).", manaCost: 0 }
+    ]
+  },
+  Elfo: {
+    bonus: { forca: 0, destreza: 2, espirito: 1 },
+    abilities: [
+      { icon:"🌙", name:"Visão Noturna", desc:"Enxerga no escuro (futuro).", manaCost: 0 },
+      { icon:"✨", name:"Precisão Élfica", desc:"+1 em ações de precisão (futuro).", manaCost: 0 }
+    ]
+  },
+  Anao: {
+    bonus: { forca: 2, destreza: 0, espirito: 1 },
+    abilities: [
+      { icon:"🛡️", name:"Resistência Anã", desc:"Redução de dano físico (futuro).", manaCost: 0 },
+      { icon:"⛰️", name:"Vigor de Pedra", desc:"+2 HP por nível (já entra no HP Máx).", manaCost: 0 }
+    ]
+  }
+};
+
+const CLASSES = {
+  Guerreiro: {
+    bonus: { forca: 2, destreza: 0, espirito: 0 },
+    hpMod: 6,
+    manaMod: -2,
+    abilities: [
+      { icon:"⚔️", name:"Golpe Poderoso", desc:"+3 dano no próximo ataque (futuro).", manaCost: 0 },
+      { icon:"🛡️", name:"Postura Defensiva", desc:"+2 defesa por 1 turno (futuro).", manaCost: 0 }
+    ]
+  },
+  Mago: {
+    bonus: { forca: 0, destreza: 0, espirito: 2 },
+    hpMod: -2,
+    manaMod: 10,
+    abilities: [
+      { icon:"🔥", name:"Bola de Fogo", desc:"Ataque mágico (futuro).", manaCost: 3 },
+      { icon:"🔮", name:"Escudo Arcano", desc:"Absorve dano (futuro).", manaCost: 2 }
+    ]
+  },
+  Arqueiro: {
+    bonus: { forca: 0, destreza: 2, espirito: 0 },
+    hpMod: 2,
+    manaMod: 2,
+    abilities: [
+      { icon:"🏹", name:"Tiro Preciso", desc:"+4 precisão (futuro).", manaCost: 1 },
+      { icon:"👣", name:"Passo Sombrio", desc:"Movimento tático (futuro).", manaCost: 1 }
+    ]
+  }
+};
+
+/* ================= BANCO: ITENS (resumo) ================= */
+const ITEM_DB = {
+  dagger: { name:"Adaga", icon:"🗡️", type:"weapon", equipSlot:"weapon",
+    desc:"+1 FOR (arma leve).", mods:{ str:+1 } },
+  short_sword: { name:"Espada Curta", icon:"⚔️", type:"weapon", equipSlot:"weapon",
+    desc:"+2 FOR (padrão).", mods:{ str:+2 } },
+  arcane_staff: { name:"Cajado Arcano", icon:"🪄", type:"weapon", equipSlot:"weapon",
+    desc:"+2 ESP (arma de mago).", mods:{ spr:+2 } },
+
+  icebolt: { name:"Raio de Gelo", icon:"❄️", type:"weapon", equipSlot:"weapon",
+    desc:"+2 ESP. Magia básica (sem custo).", mods:{ spr:+2 } },
+  firebolt: { name:"Faísca de Fogo", icon:"🔥", type:"weapon", equipSlot:"weapon",
+    desc:"+2 ESP. Magia básica (sem custo).", mods:{ spr:+2 } },
+
+  leather_armor: { name:"Armadura de Couro", icon:"🥋", type:"armor", equipSlot:"armor",
+    desc:"+1 Defesa.", mods:{ defense:+1 } },
+  chainmail: { name:"Cota de Malha", icon:"⛓️", type:"armor", equipSlot:"armor",
+    desc:"+2 Defesa.", mods:{ defense:+2 } },
+  shield: { name:"Escudo", icon:"🛡️", type:"shield", equipSlot:"shield",
+    desc:"+1 Defesa.", mods:{ defense:+1 } },
+  heavy_shield: { name:"Escudo Pesado", icon:"🛡️", type:"shield", equipSlot:"shield",
+    desc:"+2 Defesa.", mods:{ defense:+2 } },
+
+  ring_protection: { name:"Anel de Proteção", icon:"💍", type:"ring", equipSlot:"ring",
+    desc:"+1 Defesa.", mods:{ defense:+1 } },
+  elven_cloak: { name:"Capa Élfica", icon:"🧥", type:"cloak", equipSlot:"cloak",
+    desc:"+1 DES.", mods:{ dex:+1 } },
+  backpack: { name:"Mochila", icon:"🎒", type:"misc", equipSlot:"misc",
+    desc:"+6 slots inventário.", mods:{ invExtra:+6 } },
+
+  potion_healing: { name:"Poção de Cura", icon:"🧪", type:"potion",
+    desc:"+10 HP (consome).", consume:{ hp:+10 } },
+  potion_mana: { name:"Poção de Mana", icon:"🔵", type:"potion",
+    desc:"+8 MP (consome).", consume:{ mana:+8 } }
+};
+const SHOP = [
+  { id:"dagger", price: 8 },
+  { id:"short_sword", price: 15 },
+  { id:"arcane_staff", price: 12 },
+  { id:"icebolt", price: 0 },
+  { id:"firebolt", price: 0 },
+  { id:"leather_armor", price: 10 },
+  { id:"chainmail", price: 30 },
+  { id:"shield", price: 10 },
+  { id:"heavy_shield", price: 25 },
+  { id:"ring_protection", price: 40 },
+  { id:"elven_cloak", price: 35 },
+  { id:"backpack", price: 12 },
+  { id:"potion_healing", price: 8 },
+  { id:"potion_mana", price: 10 }
+];
+
+/* ================= STORAGE ================= */
+function load(){
+  return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { rooms:{}, chat:{}, scenes:{} };
+}
+function save(data){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+let data = load();
+if(!data.rooms[room]) data.rooms[room] = {};
+if(!data.chat[room]) data.chat[room] = [];
+if(!data.scenes[room]) data.scenes[room] = structuredClone(DEFAULT_SCENE);
+
+/* ================= HELPERS ================= */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=(n)=>Math.floor(Math.random()*n);
+function randomColor(){ return "#"+Math.floor(Math.random()*16777215).toString(16).padStart(6,"0"); }
+
+function setStatus(text){
+  document.getElementById("status").textContent = text;
+}
+window.addEventListener("error", (e)=> setStatus("Erro: " + (e.message || "desconhecido")));
+window.addEventListener("unhandledrejection", (e)=> setStatus("Promise rejeitada: " + (e.reason?.message || e.reason || "erro")));
+
+/* ================= SCENE / TILES ================= */
+function ensureScene(){
+  let data = load();
+  if(!data.scenes) data.scenes = {};
+  if(!data.scenes[room]) data.scenes[room] = structuredClone(DEFAULT_SCENE);
+  const s = data.scenes[room];
+
+  s.cols = s.cols || DEFAULT_COLS;
+  s.rows = s.rows || DEFAULT_ROWS;
+
+  const needed = s.cols * s.rows;
+  if(!Array.isArray(s.tiles)) s.tiles = [];
+  if(s.tiles.length !== needed){
+    const newTiles = new Array(needed).fill(T_FLOOR);
+    for(let i=0;i<Math.min(s.tiles.length, needed);i++){
+      const v = s.tiles[i];
+      newTiles[i] = (v===T_WALL||v===T_VOID||v===T_FLOOR) ? v : T_FLOOR;
+    }
+    s.tiles = newTiles;
+  }
+
+  s.bgUrl = s.bgUrl || "";
+  s.bgData = s.bgData || "";
+  s.bgX = Number.isFinite(s.bgX) ? s.bgX : 0;
+  s.bgY = Number.isFinite(s.bgY) ? s.bgY : 0;
+  s.bgScale = Number.isFinite(s.bgScale) ? s.bgScale : 120;
+  s.tileAlpha = Number.isFinite(s.tileAlpha) ? s.tileAlpha : 0.65;
+  s.gridMode = s.gridMode || "corners";
+
+  data.scenes[room] = s;
+  save(data);
+}
+ensureScene();
+
+function tileIndex(x,y){
+  const s = load().scenes[room];
+  return y * s.cols + x;
+}
+function getTile(x,y){
+  const s = load().scenes[room];
+  if(x<0||y<0||x>=s.cols||y>=s.rows) return T_VOID;
+  return s.tiles[tileIndex(x,y)] ?? T_FLOOR;
+}
+function setTile(x,y,val){
+  let data = load();
+  const s = data.scenes[room];
+  if(x<0||y<0||x>=s.cols||y>=s.rows) return;
+  s.tiles[tileIndex(x,y)] = val;
+  save(data);
+}
+function fillAll(val){
+  let data = load();
+  const s = data.scenes[room];
+  s.tiles = new Array(s.cols*s.rows).fill(val);
+  save(data);
+}
+function clearScene(){
+  fillAll(T_FLOOR);
+}
+
+/* ================= PLAYER SCHEMA ================= */
+function ensurePlayerSchema(p){
+  if(p.hp === undefined) p.hp = 100;
+  if(p.hpMax === undefined) p.hpMax = 100;
+  if(p.mana === undefined) p.mana = 50;
+  if(p.manaMax === undefined) p.manaMax = 50;
+
+  if(p.race === undefined) p.race = "Humano";
+  if(p.class === undefined) p.class = "Guerreiro";
+  if(p.level === undefined) p.level = 1;
+  if(p.owner === undefined) p.owner = "";
+  if(p.onTable === undefined) p.onTable = true;
+
+  if(p.gold === undefined) p.gold = 60;
+
+  if(p.attributes === undefined){
+    p.attributes = { forca:5, destreza:5, espirito:5 };
+  }
+  if(p.skills === undefined) p.skills = [];
+  if(p.inventory === undefined) p.inventory = [];
+  if(p.equipped === undefined) p.equipped = { weapon:null, armor:null, shield:null, ring:null, cloak:null, misc:null };
+
+  if(p.color === undefined) p.color = randomColor();
+
+  const s = load().scenes[room];
+  if(p.x === undefined) p.x = Math.floor(Math.random()*s.cols);
+  if(p.y === undefined) p.y = Math.floor(Math.random()*s.rows);
+}
+
+function ensureAllPlayersSchema(){
+  let data = load();
+  if(!data.rooms[room]) data.rooms[room] = {};
+  Object.keys(data.rooms[room]).forEach(name=>{
+    ensurePlayerSchema(data.rooms[room][name]);
+  });
+  save(data);
+}
+ensureAllPlayersSchema();
+
+/* ================= ITENS ================= */
+function getEquippedItemIds(p){
+  const eq = p.equipped || {};
+  return Object.values(eq).filter(Boolean);
+}
+function computeItemMods(p){
+  const ids = getEquippedItemIds(p);
+  const mods = { str:0, dex:0, spr:0, defense:0, hpMax:0, manaMax:0, invExtra:0 };
+  ids.forEach(id=>{
+    const it = ITEM_DB[id];
+    if(!it || !it.mods) return;
+    if(it.mods.str) mods.str += it.mods.str;
+    if(it.mods.dex) mods.dex += it.mods.dex;
+    if(it.mods.spr) mods.spr += it.mods.spr;
+    if(it.mods.defense) mods.defense += it.mods.defense;
+    if(it.mods.hpMax) mods.hpMax += it.mods.hpMax;
+    if(it.mods.manaMax) mods.manaMax += it.mods.manaMax;
+    if(it.mods.invExtra) mods.invExtra += it.mods.invExtra;
+  });
+  return mods;
+}
+function invCount(p){ return (p.inventory || []).length; }
+function invMax(p){ return p.invMax || 12; }
+
+function addItemToPlayer(p, itemId){
+  if(!ITEM_DB[itemId]) return {ok:false, msg:"Item não existe"};
+  if(invCount(p) >= invMax(p)) return {ok:false, msg:"Inventário cheio"};
+  p.inventory.push(itemId);
+  return {ok:true};
+}
+function removeItemFromPlayer(p, itemId){
+  const idx = (p.inventory || []).indexOf(itemId);
+  if(idx >= 0) p.inventory.splice(idx,1);
+}
+function equipItem(p, itemId){
+  const it = ITEM_DB[itemId];
+  if(!it || !it.equipSlot) return;
+  if(!(p.inventory||[]).includes(itemId)) return;
+  p.equipped[it.equipSlot] = itemId;
+}
+function unequipSlot(p, slot){
+  if(!p.equipped) return;
+  p.equipped[slot] = null;
+}
+function useConsumable(p, itemId){
+  const it = ITEM_DB[itemId];
+  if(!it || !it.consume) return {ok:false};
+  if(!(p.inventory||[]).includes(itemId)) return {ok:false};
+
+  if(it.consume.hp){
+    p.hp = Math.max(0, Math.min(p.hpMax, p.hp + it.consume.hp));
+  }
+  if(it.consume.mana){
+    p.mana = Math.max(0, Math.min(p.manaMax, p.mana + it.consume.mana));
+  }
+  removeItemFromPlayer(p, itemId);
+  return {ok:true};
+}
+
+/* ================= REGRAS / RECALC ================= */
+function ensureMageFreeWeapon(p){
+  if(p.class !== "Mago") return;
+  if(!p.inventory) p.inventory = [];
+  if(!p.inventory.includes("icebolt")) p.inventory.push("icebolt");
+  if(!p.inventory.includes("firebolt")) p.inventory.push("firebolt");
+  if(!p.equipped) p.equipped = { weapon:null, armor:null, shield:null, ring:null, cloak:null, misc:null };
+  if(!p.equipped.weapon) p.equipped.weapon = "icebolt";
+}
+
+function recalcFromSheet(p){
+  const base = { forca: 3, destreza: 3, espirito: 3 };
+  const race = RACES[p.race] || RACES.Humano;
+  const cls = CLASSES[p.class] || CLASSES.Guerreiro;
+
+  let level = parseInt(p.level, 10);
+  if(isNaN(level) || level < 1) level = 1;
+  p.level = level;
+
+  ensureMageFreeWeapon(p);
+
+  const bonusR = race.bonus;
+  const bonusC = cls.bonus;
+
+  let forca = base.forca + (bonusR.forca||0) + (bonusC.forca||0);
+  let destreza = base.destreza + (bonusR.destreza||0) + (bonusC.destreza||0);
+  let espirito = base.espirito + (bonusR.espirito||0) + (bonusC.espirito||0);
+
+  const itemMods = computeItemMods(p);
+  forca += itemMods.str;
+  destreza += itemMods.dex;
+  espirito += itemMods.spr;
+
+  p.attributes = { forca, destreza, espirito };
+
+  let hpMax = 10 + (forca * 3) + cls.hpMod + ((level-1)*2);
+  let manaMax = 5 + (espirito * 3) + cls.manaMod + ((level-1)*2);
+
+  if(p.race === "Anao") hpMax += level * 2;
+
+  hpMax += itemMods.hpMax;
+  manaMax += itemMods.manaMax;
+
+  hpMax = Math.max(1, hpMax);
+  manaMax = Math.max(0, manaMax);
+
+  const hpRatio = (p.hpMax > 0) ? (p.hp / p.hpMax) : 1;
+  const manaRatio = (p.manaMax > 0) ? (p.mana / p.manaMax) : 1;
+
+  p.hpMax = hpMax;
+  p.manaMax = manaMax;
+
+  p.hp = Math.round(Math.max(0, Math.min(p.hpMax, p.hpMax * hpRatio)));
+  p.mana = Math.round(Math.max(0, Math.min(p.manaMax, p.manaMax * manaRatio)));
+
+  p.defense = 10 + destreza + (itemMods.defense || 0);
+  p.skills = [ ...(race.abilities || []), ...(cls.abilities || []) ];
+  p.invMax = 12 + (itemMods.invExtra || 0);
+}
+
+/* ================= CREATE USER ================= */
+data = load();
+if(!data.rooms[room][currentUser]){
+  const s = data.scenes[room];
+  data.rooms[room][currentUser]={
+    x:Math.floor(Math.random()*s.cols),
+    y:Math.floor(Math.random()*s.rows),
+    hp:100, hpMax:100,
+    mana:50, manaMax:50,
+    race:"Humano",
+    class:"Guerreiro",
+    level:1,
+    owner:"",
+    attributes:{ forca:5, destreza:5, espirito:5 },
+    skills:[],
+    gold:60,
+    inventory:["potion_healing"],
+    equipped:{ weapon:null, armor:null, shield:null, ring:null, cloak:null, misc:null },
+    color:randomColor(),
+    onTable:true
+  };
+  ensurePlayerSchema(data.rooms[room][currentUser]);
+  recalcFromSheet(data.rooms[room][currentUser]);
+  save(data);
+}else{
+  ensurePlayerSchema(data.rooms[room][currentUser]);
+  recalcFromSheet(data.rooms[room][currentUser]);
+  save(data);
+}
+
+/* ================= CHAT ================= */
+function pushChat(user, text){
+  let data = load();
+  if(!data.chat[room]) data.chat[room]=[];
+  data.chat[room].push({user, text});
+  save(data);
+  updateChat();
+}
+function pushAction(user, text){ pushChat(user, "* " + text); }
+
+function sendMessage(){
+  const input=document.getElementById("messageInput");
+  const text=input.value.trim();
+  if(!text) return;
+  pushChat(currentUser, text);
+  input.value="";
+}
+document.getElementById("sendBtn").addEventListener("click", sendMessage);
+document.getElementById("messageInput").addEventListener("keydown",(e)=>{
+  if(e.key==="Enter" && !e.shiftKey){
+    e.preventDefault();
+    sendMessage();
+  }
+});
+function updateChat(){
+  let data=load();
+  let chatBox=document.getElementById("chat");
+  chatBox.innerHTML="";
+  (data.chat[room] || []).forEach(msg=>{
+    let div=document.createElement("div");
+    div.className="chatMessage";
+    if(msg.text.startsWith("*")){
+      div.classList.add("chatAction");
+      div.innerHTML=`<strong>${msg.user}</strong> ${msg.text}`;
+    } else if(msg.text.startsWith("(")){
+      div.classList.add("chatOOC");
+      div.innerHTML=msg.text;
+    } else {
+      div.classList.add("chatSpeak");
+      div.innerHTML=`<strong>${msg.user}:</strong> ${msg.text}`;
+    }
+    chatBox.appendChild(div);
+  });
+  chatBox.scrollTop=chatBox.scrollHeight;
+}
+
+/* ================= nearest floor ================= */
+function findNearestFloor(x0,y0){
+  const s = load().scenes[room];
+  const maxR = Math.max(s.cols, s.rows);
+  for(let r=0; r<=maxR; r++){
+    for(let dy=-r; dy<=r; dy++){
+      for(let dx=-r; dx<=r; dx++){
+        const x = x0 + dx;
+        const y = y0 + dy;
+        if(x<0||y<0||x>=s.cols||y>=s.rows) continue;
+        if(getTile(x,y)===T_FLOOR) return {x,y};
+      }
+    }
+  }
+  return null;
+}
+
+/* ================= CANVAS RENDERER ================= */
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const tokensLayer = document.getElementById("tokensLayer");
+
+/* camera in world px */
+const cam = { x:0, y:0, zoom:1 };
+/* mouse */
+const mouse = { x:0, y:0, down:false, space:false, draggingPan:false, panStartX:0, panStartY:0, camStartX:0, camStartY:0 };
+let activePaint = false;
+let lastPaintIndex = -1;
+let tool = "floor";
+let needsRedraw = true;
+const requestRedraw = ()=> needsRedraw = true;
+
+/* bg image */
+const bg = { url:"", img:null, source:null, loaded:false, w:0, h:0 };
+
+function fitCanvas(){
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const w = Math.floor(document.getElementById("arenaWrap").clientWidth);
+  const h = Math.floor(document.getElementById("arenaWrap").clientHeight);
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  requestRedraw();
+  layoutTokens();
+}
+window.addEventListener("resize", fitCanvas);
+
+function worldToScreen(wx, wy){
+  return { x:(wx - cam.x) * cam.zoom, y:(wy - cam.y) * cam.zoom };
+}
+function screenToWorld(sx, sy){
+  return { x: sx / cam.zoom + cam.x, y: sy / cam.zoom + cam.y };
+}
+function gridToWorldPx(gx, gy){
+  return { x: gx * TILE_SIZE, y: gy * TILE_SIZE };
+}
+function worldPxToGrid(wx, wy){
+  return { gx: Math.floor(wx / TILE_SIZE), gy: Math.floor(wy / TILE_SIZE) };
+}
+
+function centerView(){
+  const s = load().scenes[room];
+  const viewW = (canvas.clientWidth || 1) / cam.zoom;
+  const viewH = (canvas.clientHeight || 1) / cam.zoom;
+  const worldW = s.cols * TILE_SIZE;
+  const worldH = s.rows * TILE_SIZE;
+  cam.x = (worldW - viewW) * 0.5;
+  cam.y = (worldH - viewH) * 0.5;
+  requestRedraw();
+  layoutTokens();
+}
+
+function setZoom(newZoom, anchorX, anchorY){
+  const old = cam.zoom;
+  const z = clamp(newZoom, 0.5, 2.5);
+  if(Math.abs(z-old) < 1e-6) return;
+  const before = screenToWorld(anchorX, anchorY);
+  cam.zoom = z;
+  const after = screenToWorld(anchorX, anchorY);
+  cam.x += (before.x - after.x);
+  cam.y += (before.y - after.y);
+  requestRedraw();
+  layoutTokens();
+}
+
+function loadBg(url){
+  url = (url||"").trim();
+  bg.url = url;
+  bg.loaded = false;
+  bg.img = null;
+  bg.source = null;
+  bg.w = 0; bg.h = 0;
+
+  if(!url){ requestRedraw(); return; }
+
+  const img = new Image();
+  img.crossOrigin="anonymous";
+
+  img.onload = async () => {
+    bg.img = img;
+
+    // ---- Performance: downscale big images once on load ----
+    const MAX_DIM = 2048; // keeps it fast on canvas while looking sharp enough
+    let srcW = img.width, srcH = img.height;
+
+    let scale = 1;
+    if(Math.max(srcW, srcH) > MAX_DIM){
+      scale = MAX_DIM / Math.max(srcW, srcH);
+    }
+
+    try{
+      if(scale < 1){
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.floor(srcW * scale));
+        c.height = Math.max(1, Math.floor(srcH * scale));
+        const cctx = c.getContext("2d");
+        cctx.imageSmoothingEnabled = true;
+        cctx.drawImage(img, 0, 0, c.width, c.height);
+
+        if(window.createImageBitmap){
+          bg.source = await createImageBitmap(c);
+          bg.w = bg.source.width; bg.h = bg.source.height;
+        }else{
+          bg.source = c;
+          bg.w = c.width; bg.h = c.height;
+        }
+      }else{
+        if(window.createImageBitmap){
+          bg.source = await createImageBitmap(img);
+          bg.w = bg.source.width; bg.h = bg.source.height;
+        }else{
+          bg.source = img;
+          bg.w = img.width; bg.h = img.height;
+        }
+      }
+
+      bg.loaded = true;
+      requestRedraw();
+      setStatus("Imagem carregada.");
+    }catch(err){
+      // fallback (still works, just may be slower)
+      bg.source = img;
+      bg.w = img.width; bg.h = img.height;
+      bg.loaded = true;
+      requestRedraw();
+      setStatus("Imagem carregada (fallback).");
+    }
+  };
+
+  img.onerror = () => {
+    bg.img=null; bg.source=null; bg.loaded=false;
+    requestRedraw();
+    setStatus("Não consegui carregar a imagem.");
+  };
+
+  img.src = url;
+  setStatus("Carregando imagem...");
+}
+
+function paintAtScreen(sx, sy, keys){
+  const s = load().scenes[room];
+  const w = screenToWorld(sx, sy);
+  const g = worldPxToGrid(w.x, w.y);
+  if(g.gx<0||g.gy<0||g.gx>=s.cols||g.gy>=s.rows) return;
+
+  const i = tileIndex(g.gx,g.gy);
+  if(i === lastPaintIndex) return;
+  lastPaintIndex = i;
+
+  let t = T_FLOOR;
+  if(tool==="erase") t = T_FLOOR;
+  else if(tool==="wall") t = T_WALL;
+  else if(tool==="void") t = T_VOID;
+  else t = T_FLOOR;
+
+  // keyboard overrides
+  if(keys?.shiftKey) t = T_WALL;
+  if(keys?.altKey) t = T_VOID;
+
+  setTile(g.gx,g.gy,t);
+  requestRedraw();
+}
+
+/* Draw */
+function draw(){
+  if(!needsRedraw) return;
+  needsRedraw = false;
+
+  const W = canvas.clientWidth;
+  const H = canvas.clientHeight;
+  ctx.clearRect(0,0,W,H);
+
+  // background base
+  ctx.fillStyle = "#0b0c10";
+  ctx.fillRect(0,0,W,H);
+
+  const s = load().scenes[room];
+  const worldW = s.cols * TILE_SIZE;
+  const worldH = s.rows * TILE_SIZE;
+
+  // bg image: preserve aspect ratio; allow offset/scale
+  if(bg.loaded && bg.img){
+    const img = bg.source || bg.img;
+
+    // scale factor from UI (%)
+    const scale = (s.bgScale || 120)/100;
+
+    // fit image to the world WITHOUT distorting (contain), then apply scale
+    const imgAspect = img.width / img.height;
+    const worldAspect = worldW / worldH;
+
+    let baseW, baseH;
+    if(imgAspect >= worldAspect){
+      // image is wider -> fit by width
+      baseW = worldW;
+      baseH = worldW / imgAspect;
+    }else{
+      // image is taller -> fit by height
+      baseH = worldH;
+      baseW = worldH * imgAspect;
+    }
+
+    const drawW = baseW * scale;
+    const drawH = baseH * scale;
+
+    const worldX = s.bgX + (worldW - drawW) * 0.5;
+    const worldY = s.bgY + (worldH - drawH) * 0.5;
+
+    const tl = worldToScreen(worldX, worldY);
+    const br = worldToScreen(worldX + drawW, worldY + drawH);
+    ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, 0, 0, img.width, img.height, tl.x, tl.y, (br.x-tl.x), (br.y-tl.y));
+  }else{
+    // subtle fallback
+    const grd = ctx.createLinearGradient(0,0,W,H);
+    grd.addColorStop(0, "rgba(255,255,255,.04)");
+    grd.addColorStop(1, "rgba(255,255,255,.00)");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // visible range
+  const viewTL = screenToWorld(0,0);
+  const viewBR = screenToWorld(W,H);
+  const minGX = clamp(Math.floor(viewTL.x / TILE_SIZE) - 1, 0, s.cols-1);
+  const maxGX = clamp(Math.ceil(viewBR.x / TILE_SIZE) + 1, 0, s.cols-1);
+  const minGY = clamp(Math.floor(viewTL.y / TILE_SIZE) - 1, 0, s.rows-1);
+  const maxGY = clamp(Math.ceil(viewBR.y / TILE_SIZE) + 1, 0, s.rows-1);
+
+  // tiles overlay (walls/void only) alpha on tiles
+  const a = clamp(s.tileAlpha ?? 0.65, 0, 1);
+  for(let gy=minGY; gy<=maxGY; gy++){
+    for(let gx=minGX; gx<=maxGX; gx++){
+      const t = getTile(gx,gy);
+      if(t===T_FLOOR) continue;
+
+      const wx = gx*TILE_SIZE;
+      const wy = gy*TILE_SIZE;
+      const s0 = worldToScreen(wx,wy);
+      const s1 = worldToScreen(wx+TILE_SIZE, wy+TILE_SIZE);
+      const rw = s1.x - s0.x;
+      const rh = s1.y - s0.y;
+
+      if(t===T_WALL){
+        ctx.fillStyle = `rgba(25,30,42,${a})`;
+        ctx.fillRect(s0.x, s0.y, rw, rh);
+        ctx.fillStyle = `rgba(255,255,255,${Math.min(0.10, a*0.14)})`;
+        ctx.fillRect(s0.x+1, s0.y+1, Math.max(0,rw-2), Math.max(0, Math.min(10, rh-2)));
+      }else if(t===T_VOID){
+        ctx.fillStyle = `rgba(7,8,12,${Math.min(0.85, a+0.15)})`;
+        ctx.fillRect(s0.x, s0.y, rw, rh);
+      }
+    }
+  }
+
+  // grid
+  let gridMode = s.gridMode || "corners";
+  // performance: corners are expensive when zoomed out
+  if(gridMode === "corners" && cam.zoom < 0.9) gridMode = "lines";
+  if(gridMode !== "off"){
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1;
+    const step = TILE_SIZE;
+
+    if(gridMode === "lines"){
+      ctx.strokeStyle = "rgba(255,255,255,.10)";
+      for(let x=0; x<=worldW; x+=step){
+        const a = worldToScreen(x,0);
+        const b = worldToScreen(x,worldH);
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+      }
+      for(let y=0; y<=worldH; y+=step){
+        const a = worldToScreen(0,y);
+        const b = worldToScreen(worldW,y);
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+      }
+    }else if(gridMode === "dots"){
+      const r = Math.max(1.2, 1.6 * cam.zoom);
+      ctx.fillStyle = "rgba(255,255,255,.18)";
+      for(let gy=minGY; gy<=maxGY+1; gy++){
+        for(let gx=minGX; gx<=maxGX+1; gx++){
+          const p = worldToScreen(gx*step, gy*step);
+          ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill();
+        }
+      }
+    }else{ // corners
+      ctx.strokeStyle = "rgba(255,255,255,.16)";
+      const corner = Math.max(6, 10 * cam.zoom);
+      for(let gy=minGY; gy<=maxGY; gy++){
+        for(let gx=minGX; gx<=maxGX; gx++){
+          const x0=gx*step,y0=gy*step,x1=x0+step,y1=y0+step;
+          const a0=worldToScreen(x0,y0);
+          const a1=worldToScreen(x1,y1);
+          const sx0=a0.x, sy0=a0.y, sx1=a1.x, sy1=a1.y;
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0+corner); ctx.lineTo(sx0, sy0); ctx.lineTo(sx0+corner, sy0);
+          ctx.moveTo(sx1-corner, sy0); ctx.lineTo(sx1, sy0); ctx.lineTo(sx1, sy0+corner);
+          ctx.moveTo(sx0, sy1-corner); ctx.lineTo(sx0, sy1); ctx.lineTo(sx0+corner, sy1);
+          ctx.moveTo(sx1-corner, sy1); ctx.lineTo(sx1, sy1); ctx.lineTo(sx1, sy1-corner);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // hover cell indicator
+  const w = screenToWorld(mouse.x, mouse.y);
+  const g = worldPxToGrid(w.x, w.y);
+  if(g.gx>=0 && g.gy>=0 && g.gx<s.cols && g.gy<s.rows){
+    const wx=g.gx*TILE_SIZE, wy=g.gy*TILE_SIZE;
+    const a=worldToScreen(wx,wy);
+    const b=worldToScreen(wx+TILE_SIZE, wy+TILE_SIZE);
+    ctx.strokeStyle="rgba(255,255,255,.32)";
+    ctx.lineWidth=2;
+    ctx.strokeRect(a.x+1,a.y+1,(b.x-a.x)-2,(b.y-a.y)-2);
+  }
+
+  layoutTokens();
+}
+
+function tick(){
+  draw();
+  requestAnimationFrame(tick);
+}
+
+/* ================= TOKENS LAYER ================= */
+function mountTokenEl(name){
+  const el = document.createElement("div");
+  el.className="token";
+  el.dataset.name = name;
+  el.dataset.label = name.slice(0,3).toUpperCase();
+  el.title = "Clique: menu | Arraste: mover";
+
+  const bars = document.createElement("div");
+  bars.className="bars";
+  bars.innerHTML = `
+    <div class="bar"><div class="fill hpFill" style="width:100%"></div></div>
+    <div class="bar"><div class="fill mpFill" style="width:100%"></div></div>
+  `;
+  el.appendChild(bars);
+
+  el.addEventListener("click", (e)=>{
+    e.stopPropagation();
+    showMenu(name, el);
+  });
+
+  // drag to move
+  let dragging=false;
+  let start={x:0,y:0,gx:0,gy:0};
+  const onDown=(ev)=>{
+    ev.preventDefault();
+    ev.stopPropagation();
+    dragging=true;
+    el.setPointerCapture?.(ev.pointerId);
+    start.x=ev.clientX; start.y=ev.clientY;
+    const p = load().rooms[room][name];
+    if(p){ start.gx=p.x; start.gy=p.y; }
+    setStatus("Movendo token...");
+  };
+  const onMove=(ev)=>{
+    if(!dragging) return;
+    const dx=(ev.clientX-start.x)/cam.zoom;
+    const dy=(ev.clientY-start.y)/cam.zoom;
+    const base = gridToWorldPx(start.gx, start.gy);
+    const moved = { x: base.x + dx, y: base.y + dy };
+    const g = worldPxToGrid(moved.x + TILE_SIZE*0.5, moved.y + TILE_SIZE*0.5);
+
+    let data = load();
+    const s = data.scenes[room];
+    const p = data.rooms[room][name];
+    if(!p) return;
+
+    p.x = clamp(g.gx, 0, s.cols-1);
+    p.y = clamp(g.gy, 0, s.rows-1);
+
+    // prevent drop into wall/void -> snap to nearest floor
+    if(getTile(p.x,p.y)!==T_FLOOR){
+      const found = findNearestFloor(p.x,p.y);
+      if(found){ p.x=found.x; p.y=found.y; }
+    }
+    save(data);
+    updateUI();
+  };
+  const onUp=()=>{
+    if(!dragging) return;
+    dragging=false;
+    setStatus("Pronto.");
+  };
+  el.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+
+  tokensLayer.appendChild(el);
+}
+
+function ensureTokenElements(){
+  const data = load();
+  const players = data.rooms[room];
+  // create missing
+  for(const name of Object.keys(players)){
+    const p = players[name];
+    ensurePlayerSchema(p); recalcFromSheet(p);
+    const exists = tokensLayer.querySelector(`.token[data-name="${CSS.escape(name)}"]`);
+    if(!exists){
+      mountTokenEl(name);
+    }
+  }
+  // remove extraneous
+  for(const el of [...tokensLayer.querySelectorAll(".token")]){
+    const nm = el.dataset.name;
+    if(!players[nm]) el.remove();
+  }
+}
+
+function layoutTokens(){
+  const data = load();
+  const players = data.rooms[room];
+  const s = data.scenes[room];
+  for(const name of Object.keys(players)){
+    const p = players[name];
+    ensurePlayerSchema(p); recalcFromSheet(p);
+    const el = tokensLayer.querySelector(`.token[data-name="${CSS.escape(name)}"]`);
+    if(!el) continue;
+
+    // hide if removed from table
+    if(!p.onTable){ el.style.display="none"; continue; }
+    el.style.display="grid";
+
+    const world = gridToWorldPx(p.x, p.y);
+    const center = worldToScreen(world.x + TILE_SIZE*0.5, world.y + TILE_SIZE*0.5);
+    const size = 44;
+    el.style.transform = `translate(${center.x - size/2}px, ${center.y - size/2}px)`;
+
+    el.style.background = p.color || "#556";
+    el.dataset.label = name.slice(0,3).toUpperCase();
+
+    // bars
+    const hpPct = (p.hpMax>0) ? (p.hp/p.hpMax)*100 : 0;
+    const mpPct = (p.manaMax>0) ? (p.mana/p.manaMax)*100 : 0;
+    const hpFill = el.querySelector(".hpFill");
+    const mpFill = el.querySelector(".mpFill");
+    if(hpFill) hpFill.style.width = hpPct + "%";
+    if(mpFill) mpFill.style.width = mpPct + "%";
+  }
+}
+
+/* ================= UI: sidebar party ================= */
+function updateSidebar(players){
+  const party=document.getElementById("party");
+  party.innerHTML="";
+
+  Object.keys(players).forEach(name=>{
+    let p=players[name];
+    ensurePlayerSchema(p);
+    recalcFromSheet(p);
+
+    const hpPct = (p.hpMax>0) ? (p.hp/p.hpMax)*100 : 0;
+    const mpPct = (p.manaMax>0) ? (p.mana/p.manaMax)*100 : 0;
+
+    let card=document.createElement("div");
+    card.className="playerCard";
+    card.onclick=(e)=>{
+      e.stopPropagation();
+      showMenu(name, card);
+    };
+
+    const ownerTxt = p.owner ? ` <span>(${p.owner})</span>` : "";
+    card.innerHTML=`
+      <div class="miniToken" style="background:${p.color}">
+        ${name[0].toUpperCase()}
+      </div>
+      <div class="playerMain">
+        <div class="playerName">${name}${ownerTxt}</div>
+
+        <div class="statRow">
+          <div class="statLabel">HP</div>
+          <div class="miniBar"><div class="miniHP" style="width:${hpPct}%"></div></div>
+          <div class="statValue">${p.hp}/${p.hpMax}</div>
+        </div>
+
+        <div class="statRow">
+          <div class="statLabel">MP</div>
+          <div class="miniBar"><div class="miniMana" style="width:${mpPct}%"></div></div>
+          <div class="statValue">${p.mana}/${p.manaMax}</div>
+        </div>
+      </div>
+    `;
+
+    if(!p.onTable){
+      const btn=document.createElement("div");
+      btn.className="addToTableBtn";
+      btn.title="Adicionar de volta à mesa";
+      btn.textContent="➕";
+      btn.onclick=(e)=>{
+        e.stopPropagation();
+        addBackToTable(name);
+      };
+      card.appendChild(btn);
+    }
+    party.appendChild(card);
+  });
+
+  save(load());
+}
+
+/* ================= MENU ================= */
+function showMenu(name, element){
+  removeMenu();
+
+  const menu = document.createElement("div");
+  menu.className="floatingMenu";
+  menu.innerHTML = `
+    <div class="menuBtn" title="Inventário" data-act="inv">🎒</div>
+    <div class="menuBtn" title="Ficha" data-act="sheet">📜</div>
+    <div class="menuBtn" title="HP (+/-)" data-act="hp">❤️</div>
+    <div class="menuBtn" title="MP (+/-)" data-act="mp">🔵</div>
+    <div class="menuBtn" title="Remover da mesa" data-act="remove">🗑️</div>
+  `;
+  menu.addEventListener("click", (e)=>{
+    const btn = e.target.closest(".menuBtn");
+    if(!btn) return;
+    const act = btn.dataset.act;
+    if(act==="inv") openInventory(name);
+    if(act==="sheet") openSheet(name);
+    if(act==="hp") editStat(name,"hp");
+    if(act==="mp") editStat(name,"mana");
+    if(act==="remove") removeFromTable(name);
+  });
+
+  document.body.appendChild(menu);
+  const rect = element.getBoundingClientRect();
+  menu.style.left = (rect.left + rect.width/2 - 104) + "px";
+  menu.style.top = (rect.top - 62) + "px";
+
+  setTimeout(()=> document.addEventListener("click", removeMenu), 10);
+}
+function removeMenu(){
+  const old = document.querySelector(".floatingMenu");
+  if(old) old.remove();
+  document.removeEventListener("click", removeMenu);
+}
+
+/* ================= MESA: remove/add ================= */
+function removeFromTable(name){
+  let data=load();
+  let p=data.rooms[room][name];
+  if(!p) return;
+  ensurePlayerSchema(p);
+  p.onTable=false;
+  save(data);
+  removeMenu();
+  updateUI();
+}
+function addBackToTable(name){
+  let data=load();
+  let p=data.rooms[room][name];
+  if(!p) return;
+  ensurePlayerSchema(p);
+
+  const s = data.scenes[room];
+  const found = findNearestFloor(Math.floor(s.cols/2), Math.floor(s.rows/2));
+  if(found){ p.x = found.x; p.y = found.y; }
+  p.onTable=true;
+
+  save(data);
+  updateUI();
+}
+
+/* ================= EDIT HP/MP (delta) ================= */
+function editStat(name, stat){
+  let data = load();
+  let p = data.rooms[room][name];
+  if(!p) return;
+  ensurePlayerSchema(p);
+  recalcFromSheet(p);
+
+  let v = prompt(`Digite um valor para ${stat.toUpperCase()} (ex: -20 ou +10):`, "-10");
+  if(v === null) return;
+
+  let delta = parseInt(v, 10);
+  if(isNaN(delta)) return;
+
+  if(stat === "hp"){
+    p.hp = Math.max(0, Math.min(p.hpMax, p.hp + delta));
+  } else {
+    p.mana = Math.max(0, Math.min(p.manaMax, p.mana + delta));
+  }
+
+  save(data);
+  updateUI();
+}
+
+/* ================= FICHA ================= */
+let sheetTargetName = null;
+
+function openSheet(name){
+  let data = load();
+  let p = data.rooms[room][name];
+  if(!p) return;
+
+  ensurePlayerSchema(p);
+  recalcFromSheet(p);
+  save(data);
+
+  sheetTargetName = name;
+
+  const raceSel = document.getElementById("sheetRace");
+  const classSel = document.getElementById("sheetClass");
+  raceSel.innerHTML = Object.keys(RACES).map(r=>`<option value="${r}">${r}</option>`).join("");
+  classSel.innerHTML = Object.keys(CLASSES).map(c=>`<option value="${c}">${c}</option>`).join("");
+
+  document.getElementById("sheetTitle").textContent = `Ficha — ${name}`;
+  document.getElementById("sheetSub").textContent = `Equipados ficam aqui. Inventário/Loja ficam no 🎒.`;
+
+  document.getElementById("sheetOwner").value = p.owner || "";
+  document.getElementById("sheetLevel").value = p.level || 1;
+  raceSel.value = p.race;
+  classSel.value = p.class;
+
+  renderSheetComputed(p);
+  renderEquip(p);
+  renderAbilities(p);
+
+  raceSel.onchange = () => previewSheet();
+  classSel.onchange = () => previewSheet();
+  document.getElementById("sheetLevel").oninput = () => previewSheet();
+
+  document.getElementById("sheetOverlay").style.display = "flex";
+}
+
+function previewSheet(){
+  if(!sheetTargetName) return;
+  let data = load();
+  let p = data.rooms[room][sheetTargetName];
+  if(!p) return;
+  ensurePlayerSchema(p);
+
+  p.race = document.getElementById("sheetRace").value;
+  p.class = document.getElementById("sheetClass").value;
+  p.level = parseInt(document.getElementById("sheetLevel").value || "1", 10);
+  recalcFromSheet(p);
+  save(data);
+
+  renderSheetComputed(p);
+  renderEquip(p);
+  renderAbilities(p);
+  updateUI();
+}
+
+function renderSheetComputed(p){
+  document.getElementById("statSTR").textContent = p.attributes.forca;
+  document.getElementById("statDEX").textContent = p.attributes.destreza;
+  document.getElementById("statSPR").textContent = p.attributes.espirito;
+  document.getElementById("statDEF").textContent = p.defense ?? (10 + p.attributes.destreza);
+  document.getElementById("statHPMax").textContent = p.hpMax;
+  document.getElementById("statMPMax").textContent = p.manaMax;
+  document.getElementById("statHPNow").textContent = p.hp;
+  document.getElementById("statMPNow").textContent = p.mana;
+}
+
+function renderAbilities(p){
+  const list = document.getElementById("sheetAbilities");
+  const skills = p.skills || [];
+  list.innerHTML = skills.map((a, idx)=>`
+    <div class="ability">
+      <div class="abilityIcon">${a.icon}</div>
+      <div style="flex:1;">
+        <div class="abilityName">${a.name}</div>
+        <div class="abilityDesc">${a.desc}</div>
+        <div class="abilityMeta">
+          <span>${a.manaCost ? `Custo: <strong>${a.manaCost} MP</strong>` : `Custo: <strong>0 MP</strong>`}</span>
+          <button class="smallBtn smallBtnPrimary" onclick="useAbility(${idx})">Usar</button>
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function useAbility(skillIndex){
+  if(!sheetTargetName) return;
+  let data = load();
+  let p = data.rooms[room][sheetTargetName];
+  if(!p) return;
+
+  ensurePlayerSchema(p);
+  recalcFromSheet(p);
+
+  const skills = p.skills || [];
+  const a = skills[skillIndex];
+  if(!a) return;
+
+  const cost = parseInt(a.manaCost || 0, 10) || 0;
+  if(cost > 0 && p.mana < cost){
+    alert("Mana insuficiente!");
+    return;
+  }
+
+  p.mana = Math.max(0, p.mana - cost);
+  save(data);
+
+  pushAction(currentUser, `${sheetTargetName} usou ${a.icon} ${a.name}${cost>0 ? ` (-${cost} MP)` : ""}.`);
+  updateUI();
+
+  renderSheetComputed(p);
+  renderEquip(p);
+  renderAbilities(p);
+}
+
+function renderEquip(p){
+  const eq = p.equipped || { weapon:null, armor:null, shield:null, ring:null, cloak:null, misc:null };
+  function itemName(id){
+    if(!id) return "—";
+    const it = ITEM_DB[id];
+    return it ? `${it.icon} ${it.name}` : "—";
+  }
+  const wrap = document.getElementById("equipSlots");
+  wrap.innerHTML = `
+    ${slotRow("Arma", "weapon", itemName(eq.weapon))}
+    ${slotRow("Armadura", "armor", itemName(eq.armor))}
+    ${slotRow("Escudo", "shield", itemName(eq.shield))}
+    ${slotRow("Anel", "ring", itemName(eq.ring))}
+    ${slotRow("Manto", "cloak", itemName(eq.cloak))}
+    ${slotRow("Extra", "misc", itemName(eq.misc))}
+  `;
+}
+function slotRow(label, slot, value){
+  return `
+    <div class="kv" style="align-items:center; gap:10px;">
+      <span style="opacity:.85">${label}</span>
+      <strong style="text-align:right; flex:1;">${value}</strong>
+      <button class="smallBtn" onclick="unequip('${sheetTargetName}','${slot}')">Remover</button>
+    </div>
+  `;
+}
+function unequip(name, slot){
+  let data = load();
+  let p = data.rooms[room][name];
+  if(!p) return;
+  ensurePlayerSchema(p);
+
+  unequipSlot(p, slot);
+  recalcFromSheet(p);
+  save(data);
+
+  renderSheetComputed(p);
+  renderEquip(p);
+  renderAbilities(p);
+  updateUI();
+}
+
+function saveSheet(){
+  if(!sheetTargetName) return;
+  let data = load();
+  let p = data.rooms[room][sheetTargetName];
+  if(!p) return;
+
+  ensurePlayerSchema(p);
+
+  p.owner = document.getElementById("sheetOwner").value || "";
+  p.level = parseInt(document.getElementById("sheetLevel").value || "1", 10);
+  p.race = document.getElementById("sheetRace").value;
+  p.class = document.getElementById("sheetClass").value;
+
+  recalcFromSheet(p);
+  save(data);
+
+  closeSheet();
+  updateUI();
+}
+function closeSheet(){
+  document.getElementById("sheetOverlay").style.display = "none";
+  sheetTargetName = null;
+}
+
+document.getElementById("closeSheetBtn").addEventListener("click", closeSheet);
+document.getElementById("cancelSheet").addEventListener("click", closeSheet);
+document.getElementById("saveSheetBtn").addEventListener("click", saveSheet);
+document.getElementById("hpEditBtn").addEventListener("click", ()=> sheetTargetName && editStat(sheetTargetName,"hp"));
+document.getElementById("mpEditBtn").addEventListener("click", ()=> sheetTargetName && editStat(sheetTargetName,"mana"));
+document.getElementById("openInvFromSheet").addEventListener("click", ()=> sheetTargetName && openInventory(sheetTargetName));
+
+/* ================= INVENTÁRIO + LOJA ================= */
+let invTargetName = null;
+
+function openInventory(name){
+  let data = load();
+  let p = data.rooms[room][name];
+  if(!p) return;
+
+  ensurePlayerSchema(p);
+  recalcFromSheet(p);
+  save(data);
+
+  invTargetName = name;
+  document.getElementById("invTitle").textContent = `Inventário — ${name}`;
+  document.getElementById("invSub").textContent = `Ações via ⋯. Loja com ouro. Itens equipados refletem na ficha.`;
+
+  const filter = document.getElementById("shopFilter");
+  filter.onchange = ()=> {
+    const p2 = load().rooms[room][invTargetName];
+    if(p2){ ensurePlayerSchema(p2); recalcFromSheet(p2); renderInventoryModal(p2); }
+  };
+
+  renderInventoryModal(p);
+  document.getElementById("invOverlay").style.display = "flex";
+}
+function closeInventory(){
+  document.getElementById("invOverlay").style.display = "none";
+  invTargetName = null;
+  removeMiniMenu();
+}
+document.getElementById("closeInvBtn").addEventListener("click", closeInventory);
+document.getElementById("backToSheetBtn").addEventListener("click", ()=> invTargetName && openSheet(invTargetName));
+
+function renderInventoryModal(p){
+  document.getElementById("goldValue").textContent = p.gold ?? 0;
+  document.getElementById("invSlotsValue").textContent = `${invCount(p)}/${invMax(p)}`;
+  renderInvList(p);
+  renderShop(p);
+}
+function renderInvList(p){
+  const box = document.getElementById("invList");
+  const inv = p.inventory || [];
+  if(inv.length === 0){
+    box.innerHTML = `<div style="opacity:.7;font-size:12px;">Inventário vazio.</div>`;
+    return;
+  }
+  box.innerHTML = inv.map((id, idx)=>{
+    const it = ITEM_DB[id];
+    if(!it) return "";
+    return `
+      <div class="invItem" data-item="${id}" data-idx="${idx}">
+        <div class="invIcon">${it.icon}</div>
+        <div style="flex:1;">
+          <div class="invName">${it.name}</div>
+          <div class="invDesc">${it.desc}</div>
+        </div>
+        <button class="dotBtn" title="Ações" onclick="openItemMenu(event,'${id}',${idx})">⋯</button>
+      </div>
+    `;
+  }).join("");
+}
+function renderShop(p){
+  const list = document.getElementById("shopList");
+  const filter = document.getElementById("shopFilter").value;
+  const rows = SHOP.filter(s=>{
+    const it = ITEM_DB[s.id];
+    if(!it) return false;
+    if(filter === "all") return true;
+    return (it.type === filter) || (it.equipSlot === filter);
+  });
+
+  list.innerHTML = rows.map(s=>{
+    const it = ITEM_DB[s.id];
+    const price = s.price;
+    const affordable = (p.gold ?? 0) >= price;
+    return `
+      <div class="shopItem">
+        <div class="invIcon">${it.icon}</div>
+        <div style="flex:1;">
+          <div class="invName">${it.name} ${price===0 ? `<span class="badge">grátis</span>` : ""}</div>
+          <div class="invDesc">${it.desc}</div>
+        </div>
+        <div class="price">
+          <span>🪙 <strong>${price}</strong></span>
+          <button class="smallBtn ${affordable ? "smallBtnPrimary" : ""}" onclick="buyItem('${s.id}')">
+            Comprar
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+function buyItem(itemId){
+  if(!invTargetName) return;
+  let data = load();
+  let p = data.rooms[room][invTargetName];
+  if(!p) return;
+
+  ensurePlayerSchema(p);
+  recalcFromSheet(p);
+
+  const shopEntry = SHOP.find(s=>s.id===itemId);
+  if(!shopEntry) return;
+
+  const price = shopEntry.price ?? 0;
+  const gold = p.gold ?? 0;
+  if(gold < price){
+    alert("Ouro insuficiente.");
+    return;
+  }
+
+  const res = addItemToPlayer(p, itemId);
+  if(!res.ok){
+    alert(res.msg || "Não foi possível comprar.");
+    return;
+  }
+
+  p.gold = gold - price;
+
+  const it = ITEM_DB[itemId];
+  pushAction(currentUser, `${invTargetName} comprou ${it.icon} ${it.name} por ${price} ouro.`);
+  recalcFromSheet(p);
+  save(data);
+
+  renderInventoryModal(p);
+  updateUI();
+}
+
+/* mini menu for items */
+function openItemMenu(ev, itemId, idx){
+  ev.stopPropagation();
+  const menu = document.getElementById("itemMenu");
+  menu.style.display = "flex";
+  menu.innerHTML = "";
+
+  const it = ITEM_DB[itemId];
+  const p = load().rooms[room][invTargetName];
+  if(!p) return;
+
+  const isEquipable = !!it.equipSlot;
+  const isConsumable = !!it.consume;
+
+  const title = document.createElement("div");
+  title.className = "muted";
+  title.textContent = `${it.icon} ${it.name}`;
+  menu.appendChild(title);
+
+  if(isEquipable){
+    const b = document.createElement("button");
+    b.textContent = "Equipar";
+    b.onclick = ()=>{ doEquip(itemId); };
+    menu.appendChild(b);
+  }
+  if(isConsumable){
+    const b = document.createElement("button");
+    b.textContent = "Usar";
+    b.onclick = ()=>{ doUse(itemId); };
+    menu.appendChild(b);
+  }
+  const bDrop = document.createElement("button");
+  bDrop.textContent = "Descartar";
+  bDrop.onclick = ()=>{ doDrop(itemId); };
+  menu.appendChild(bDrop);
+
+  const rect = ev.target.getBoundingClientRect();
+  menu.style.left = (rect.left - 10) + "px";
+  menu.style.top  = (rect.bottom + 8) + "px";
+  document.addEventListener("click", removeMiniMenu, { once:true });
+}
+function removeMiniMenu(){
+  const menu = document.getElementById("itemMenu");
+  menu.style.display = "none";
+  menu.innerHTML = "";
+}
+
+function doEquip(itemId){
+  if(!invTargetName) return;
+  let data = load();
+  let p = data.rooms[room][invTargetName];
+  if(!p) return;
+  ensurePlayerSchema(p);
+
+  equipItem(p, itemId);
+  recalcFromSheet(p);
+  save(data);
+
+  pushAction(currentUser, `${invTargetName} equipou ${ITEM_DB[itemId].icon} ${ITEM_DB[itemId].name}.`);
+  renderInventoryModal(p);
+
+  if(sheetTargetName === invTargetName){
+    renderSheetComputed(p);
+    renderEquip(p);
+    renderAbilities(p);
+  }
+  removeMiniMenu();
+  updateUI();
+}
+
+function doUse(itemId){
+  if(!invTargetName) return;
+  let data = load();
+  let p = data.rooms[room][invTargetName];
+  if(!p) return;
+  ensurePlayerSchema(p);
+  recalcFromSheet(p);
+
+  const ok = useConsumable(p, itemId).ok;
+  if(ok){
+    pushAction(currentUser, `${invTargetName} usou ${ITEM_DB[itemId].icon} ${ITEM_DB[itemId].name}.`);
+  }
+
+  save(data);
+  renderInventoryModal(p);
+  if(sheetTargetName === invTargetName){
+    renderSheetComputed(p);
+    renderEquip(p);
+    renderAbilities(p);
+  }
+  removeMiniMenu();
+  updateUI();
+}
+
+function doDrop(itemId){
+  if(!invTargetName) return;
+  let data = load();
+  let p = data.rooms[room][invTargetName];
+  if(!p) return;
+  ensurePlayerSchema(p);
+
+  removeItemFromPlayer(p, itemId);
+  save(data);
+  pushAction(currentUser, `${invTargetName} descartou ${ITEM_DB[itemId].icon} ${ITEM_DB[itemId].name}.`);
+  renderInventoryModal(p);
+  removeMiniMenu();
+  updateUI();
+}
+
+/* ================= MOVIMENTO (setas + colisão) ================= */
+document.addEventListener("keydown", e=>{
+  // pan mode toggle
+  if(e.code==="Space"){ mouse.space = true; canvas.style.cursor="grab"; }
+
+  if(document.activeElement && document.activeElement.id==="messageInput") return;
+
+  let data=load();
+  let p=data.rooms[room][currentUser];
+  if(!p) return;
+  ensurePlayerSchema(p);
+
+  if(!p.onTable) return;
+
+  let nx = p.x;
+  let ny = p.y;
+
+  if(e.key==="ArrowUp") ny--;
+  if(e.key==="ArrowDown") ny++;
+  if(e.key==="ArrowLeft") nx--;
+  if(e.key==="ArrowRight") nx++;
+
+  const s = data.scenes[room];
+  if(nx<0||ny<0||nx>=s.cols||ny>=s.rows) return;
+
+  // colisão
+  const tile = getTile(nx,ny);
+  if(tile !== T_FLOOR){
+    setStatus("Bloqueado.");
+    return;
+  }
+
+  p.x = nx; p.y = ny;
+  save(data);
+  updateUI();
+});
+/* upload local do background (salva como dataURL no localStorage) */
+const bgFileEl = document.getElementById("bgFile");
+if(bgFileEl){
+  bgFileEl.addEventListener("change", (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      let data = load();
+      data.scenes[room].bgData = dataUrl;
+      data.scenes[room].bgUrl = "";
+      save(data);
+
+      // limpa o campo de texto pra deixar claro que é imagem local
+      document.getElementById("bgUrl").value = "";
+      loadBg(dataUrl);
+      updateUI();
+      setStatus("Background local aplicado.");
+    };
+    reader.onerror = () => setStatus("Falha ao ler imagem local.");
+    reader.readAsDataURL(file);
+  });
+}
+
+document.addEventListener("keyup", e=>{
+  if(e.code==="Space"){
+    mouse.space = false;
+    mouse.draggingPan = false;
+    canvas.style.cursor="crosshair";
+  }
+});
+
+/* ================= CANVAS INPUT ================= */
+canvas.addEventListener("contextmenu", (e)=>e.preventDefault());
+canvas.addEventListener("pointerdown", (ev)=>{
+  mouse.down=true;
+  mouse.x=ev.offsetX; mouse.y=ev.offsetY;
+
+  if(mouse.space){
+    mouse.draggingPan=true;
+    mouse.panStartX=ev.clientX;
+    mouse.panStartY=ev.clientY;
+    mouse.camStartX=cam.x;
+    mouse.camStartY=cam.y;
+    canvas.style.cursor="grabbing";
+    setStatus("Pan...");
+    return;
+  }
+
+  activePaint=true;
+  lastPaintIndex=-1;
+  paintAtScreen(ev.offsetX, ev.offsetY, ev);
+  setStatus("Pintando...");
+});
+window.addEventListener("pointermove", (ev)=>{
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ev.clientX - rect.left;
+  mouse.y = ev.clientY - rect.top;
+
+  if(mouse.draggingPan){
+    const dx = (ev.clientX - mouse.panStartX) / cam.zoom;
+    const dy = (ev.clientY - mouse.panStartY) / cam.zoom;
+    cam.x = mouse.camStartX - dx;
+    cam.y = mouse.camStartY - dy;
+    requestRedraw();
+    return;
+  }
+
+  if(activePaint && mouse.down){
+    paintAtScreen(mouse.x, mouse.y, ev);
+  }else{
+    requestRedraw();
+  }
+});
+window.addEventListener("pointerup", ()=>{
+  mouse.down=false;
+  activePaint=false;
+  mouse.draggingPan=false;
+  canvas.style.cursor = mouse.space ? "grab" : "crosshair";
+  setStatus("Pronto.");
+});
+canvas.addEventListener("wheel", (ev)=>{
+  if(ev.ctrlKey) return;
+  ev.preventDefault();
+  const delta = Math.sign(ev.deltaY);
+  const step = 0.08;
+  const target = cam.zoom * (delta>0 ? (1-step) : (1+step));
+  setZoom(target, ev.offsetX, ev.offsetY);
+  syncSceneUIFromData();
+  setStatus(`Zoom ${cam.zoom.toFixed(2)}x`);
+},{passive:false});
+
+/* ================= MASTER TOGGLE / SCENE UI ================= */
+let masterMode = false;
+const masterBtn = document.getElementById("masterToggle");
+masterBtn.addEventListener("click", ()=>{
+  masterMode = !masterMode;
+  masterBtn.classList.toggle("on", masterMode);
+  masterBtn.textContent = masterMode ? "🛠️ Mestre: ON" : "🛠️ Mestre: OFF";
+  document.getElementById("scenePanel").classList.toggle("on", masterMode);
+  requestRedraw();
+});
+
+/* tool buttons */
+for(const b of document.querySelectorAll(".toolBtn[data-tool]")){
+  b.addEventListener("click", ()=>{
+    tool = b.dataset.tool;
+    for(const x of document.querySelectorAll(".toolBtn[data-tool]")) x.classList.remove("active");
+    b.classList.add("active");
+    setStatus("Ferramenta: " + tool);
+  });
+}
+document.getElementById("fillFloor").addEventListener("click", ()=>{ fillAll(T_FLOOR); updateUI(); });
+document.getElementById("fillWall").addEventListener("click", ()=>{ fillAll(T_WALL); updateUI(); });
+document.getElementById("fillVoid").addEventListener("click", ()=>{ fillAll(T_VOID); updateUI(); });
+document.getElementById("clearScene").addEventListener("click", ()=>{ clearScene(); updateUI(); });
+
+/* scene sliders */
+document.getElementById("bgUrl").addEventListener("change", ()=>{
+  let data = load();
+  data.scenes[room].bgUrl = document.getElementById("bgUrl").value.trim();
+  data.scenes[room].bgData = "";
+  save(data);
+  loadBg(data.scenes[room].bgUrl);
+  updateUI();
+});
+document.getElementById("bgX").addEventListener("input", ()=>{
+  let data = load();
+  data.scenes[room].bgX = parseInt(document.getElementById("bgX").value,10)||0;
+  save(data);
+  updateUI();
+});
+document.getElementById("bgY").addEventListener("input", ()=>{
+  let data = load();
+  data.scenes[room].bgY = parseInt(document.getElementById("bgY").value,10)||0;
+  save(data);
+  updateUI();
+});
+document.getElementById("bgScale").addEventListener("input", ()=>{
+  let data = load();
+  data.scenes[room].bgScale = parseInt(document.getElementById("bgScale").value,10)||120;
+  save(data);
+  updateUI();
+});
+document.getElementById("tileAlpha").addEventListener("input", ()=>{
+  let data = load();
+  data.scenes[room].tileAlpha = parseFloat(document.getElementById("tileAlpha").value)||0.65;
+  save(data);
+  updateUI();
+});
+document.getElementById("gridMode").addEventListener("change", ()=>{
+  let data = load();
+  data.scenes[room].gridMode = document.getElementById("gridMode").value;
+  save(data);
+  updateUI();
+});
+document.getElementById("camZoom").addEventListener("input", ()=>{
+  const z = parseFloat(document.getElementById("camZoom").value)||1;
+  setZoom(z, (canvas.clientWidth||1)*0.5, (canvas.clientHeight||1)*0.5);
+  // persist cam zoom in scene so it comes back next time
+  let data = load();
+  data.scenes[room].camZoom = cam.zoom;
+  save(data);
+  updateUI();
+});
+
+/* save/load explicit */
+document.getElementById("saveNow").addEventListener("click", ()=>{ save(load()); setStatus("Salvo."); });
+document.getElementById("loadNow").addEventListener("click", ()=>{ data = load(); ensureScene(); syncSceneUIFromData(); updateUI(); setStatus("Carregado."); });
+
+document.getElementById("centerView").addEventListener("click", ()=>{ centerView(); syncSceneUIFromData(); setStatus("Centralizado."); });
+
+/* create new player */
+document.getElementById("addPlayer").addEventListener("click", ()=>{
+  const name = prompt("Nome do novo jogador:")?.trim();
+  if(!name) return;
+
+  let data = load();
+  if(data.rooms[room][name]){
+    alert("Esse nome já existe.");
+    return;
+  }
+  const s = data.scenes[room];
+  data.rooms[room][name] = {
+    x:Math.floor(Math.random()*s.cols),
+    y:Math.floor(Math.random()*s.rows),
+    hp:100, hpMax:100,
+    mana:50, manaMax:50,
+    race:"Humano",
+    class:"Guerreiro",
+    level:1,
+    owner:"",
+    attributes:{ forca:5, destreza:5, espirito:5 },
+    skills:[],
+    gold:60,
+    inventory:["potion_healing"],
+    equipped:{ weapon:null, armor:null, shield:null, ring:null, cloak:null, misc:null },
+    color:randomColor(),
+    onTable:true
+  };
+  ensurePlayerSchema(data.rooms[room][name]);
+  recalcFromSheet(data.rooms[room][name]);
+  save(data);
+
+  pushAction(currentUser, `Entrou no grupo: ${name}.`);
+  updateUI();
+});
+
+/* ================= UI refresh ================= */
+function syncSceneUIFromData(){
+  const s = load().scenes[room];
+  document.getElementById("bgUrl").value = s.bgUrl || "";
+  document.getElementById("bgX").value = String(s.bgX||0);
+  document.getElementById("bgY").value = String(s.bgY||0);
+  document.getElementById("bgScale").value = String(s.bgScale||120);
+  document.getElementById("tileAlpha").value = String(clamp(s.tileAlpha ?? 0.65,0,1));
+  document.getElementById("gridMode").value = s.gridMode || "corners";
+
+  const z = clamp(s.camZoom ?? cam.zoom ?? 1, 0.5, 2.5);
+  document.getElementById("camZoom").value = String(z);
+  // do not force cam unless first run
+}
+
+function updateUI(){
+  // ensure data consistency
+  ensureScene();
+  ensureAllPlayersSchema();
+
+  const data = load();
+  const players = data.rooms[room];
+  const s = data.scenes[room];
+
+  // keep bg loaded (prefer local data if present)
+  const desiredBg = (s.bgData && String(s.bgData).startsWith("data:")) ? s.bgData : (s.bgUrl || "");
+  if((bg.url||"") !== (desiredBg||"")){
+    loadBg(desiredBg||"");
+  }
+
+  // keep tokens in valid floor
+  for(const name of Object.keys(players)){
+    const p = players[name];
+    ensurePlayerSchema(p); recalcFromSheet(p);
+    if(p.onTable && getTile(p.x,p.y)!==T_FLOOR){
+      const found = findNearestFloor(p.x,p.y);
+      if(found){ p.x=found.x; p.y=found.y; }
+    }
+  }
+  save(data);
+
+  // tokens dom
+  ensureTokenElements();
+  // sidebar party
+  updateSidebar(players);
+  // chat
+  updateChat();
+  // redraw
+  requestRedraw();
+}
+
+/* ================= INIT ================= */
+function init(){
+  syncSceneUIFromData();
+  fitCanvas();
+
+  // restore cam zoom
+  const s = load().scenes[room];
+  cam.zoom = clamp(s.camZoom ?? 1, 0.5, 2.5);
+  document.getElementById("camZoom").value = String(cam.zoom);
+  centerView();
+
+  // load bg (prefer local data)
+  loadBg((s.bgData && String(s.bgData).startsWith("data:")) ? s.bgData : (s.bgUrl || ""));
+
+  updateUI();
+  tick();
+}
+init();
+
+/* prevent clicks in arena from closing menus incorrectly */
+document.getElementById("arenaWrap").addEventListener("click", ()=> removeMenu());
+</script>
+</body>
+</html>
